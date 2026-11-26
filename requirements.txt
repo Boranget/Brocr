@@ -1,0 +1,8 @@
+# Python 3.9-3.13 (tested with 3.12.10)
+# Install: python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
+paddlepaddle==3.2.1
+paddleocr[doc-parser]==3.7.0
+ebooklib==0.21
+markdown
+reportlab
+pillow

@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Models & large binaries
+*.gguf
+*.safetensors
+*.pdparams
+*.pdmodel
+paddleocr_models/
+~/.paddlex/
+install_*.log
+probe_out.log
+probe_err.log
+
+# Test/probe artifacts
+probe_out/
+test.png
+*_converted/
+output/
+*.epub
+*.pdf
+!requirements.txt
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
