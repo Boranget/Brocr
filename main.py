@@ -23,7 +23,7 @@ def main():
     ap.add_argument("--out", default=None, help="output directory (default: <input>_converted)")
     ap.add_argument("--title", default=None, help="book title")
     ap.add_argument("--lang", default="zh", help="language tag (default: zh)")
-    ap.add_argument("--llamacpp", default=None, help="use llama.cpp VLM backend at this URL")
+    ap.add_argument("--llamacpp", default="auto", help="llama.cpp VLM backend URL; 'auto'=detect local service, 'none'=force PaddlePaddle")
     ap.add_argument("--keep", action="store_true", help="keep intermediate Markdown/JSON/imgs (default: yes)")
     args = ap.parse_args()
 
@@ -34,14 +34,27 @@ def main():
     out_dir = Path(args.out) if args.out else src.with_name(src.stem + "_converted")
     title = args.title or src.stem
 
+    # Auto-detect local llama.cpp OCR service (5-6x faster than PaddlePaddle CPU)
+    import urllib.request
+    llamacpp_url = None
+    if args.llamacpp == "auto":
+        try:
+            urllib.request.urlopen("http://127.0.0.1:57000/health", timeout=2)
+            llamacpp_url = "http://127.0.0.1:57000"
+        except Exception:
+            pass
+    elif args.llamacpp != "none":
+        llamacpp_url = args.llamacpp
+
     print(f"[pdf2book] input: {src}")
     print(f"[pdf2book] output dir: {out_dir}")
-    print(f"[pdf2book] format: {args.format}\n")
+    print(f"[pdf2book] format: {args.format}")
+    print(f"[pdf2book] VLM backend: {'llama.cpp ' + llamacpp_url if llamacpp_url else 'PaddlePaddle CPU (slow)'}\n")
 
     result = parse_document(
         str(src), str(out_dir),
-        use_llamacpp=bool(args.llamacpp),
-        llama_url=args.llamacpp,
+        use_llamacpp=bool(llamacpp_url),
+        llama_url=llamacpp_url,
     )
     print(f"\n[pdf2book] parsed {result['pages']} page(s), {result['image_count']} image(s)")
     print(f"[pdf2book] markdown: {result['markdown']}")

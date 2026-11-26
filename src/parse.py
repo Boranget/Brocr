@@ -30,7 +30,14 @@ def parse_document(
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
 
-    kwargs = {}
+    # Disable pipeline modules that are useless for clean scanned books.
+    # Each enabled module loads its own model and adds inference time.
+    kwargs = dict(
+        use_doc_orientation_classify=False,   # no rotated pages
+        use_doc_unwarping=False,              # no curved/warped pages
+        use_chart_recognition=False,          # no charts in novels
+        use_seal_recognition=False,           # no seals/stamps
+    )
     if use_llamacpp:
         if not llama_url:
             raise ValueError("llama_url is required when use_llamacpp=True")
