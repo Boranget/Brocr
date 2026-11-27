@@ -56,10 +56,14 @@ python -m venv .venv
 `-c 8192 --threads 12 --parallel 4`，客户端 `vl_rec_max_concurrency=4`（`src/parse.py`）。
 `-c` 必须 >= 8192：若维持 2048，`--parallel 4` 会把 context 切成每 slot 512 tokens，
 复杂页会触发 `request (517 tokens) exceeds the available context size (512 tokens)`。
-实测并发 4 比串行快约 3 倍，识别结果一致（相似度 1.0000）。
 
-逐页流式处理：每页 OCR 后立即写入 `document.md` / `pages.json`，并缓存
-`raw_pages/{NNN}_res.json` + `{NNN}.md`；重跑时自动跳过已缓存页（断点续跑）。
+**批量 predict（关键提速）**：默认一次把 8 页传给 `pipeline.predict([...])`，
+让产线内部的 CV（版面检测）与 VLM 流水线跨页重叠。实测 24 页正文从串行
+17.1 s/页降到 4.3 s/页（约 **4 倍**），OCR 结果相似度 1.0000。
+可用 `batch_size` 参数调整（`parse_document(..., batch_size=8)`）。
+
+每页 OCR 后立即写入 `raw_pages/{NNN}_res.json` + `{NNN}.md`，每批处理完更新
+`document.md` / `pages.json`；重跑时自动跳过已缓存页（断点续跑）。
 删掉对应缓存文件即可强制重跑该页。
 
 ## 输出结构
