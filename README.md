@@ -52,6 +52,16 @@ python -m venv .venv
 .\.venv\Scripts\python.exe main.py "book.pdf" --format epub --llamacpp http://127.0.0.1:57000
 ```
 
+服务端需与客户端并发配套：`D:\ai\ollama\scripts\ocr.ps1` 已设为
+`-c 8192 --threads 12 --parallel 4`，客户端 `vl_rec_max_concurrency=4`（`src/parse.py`）。
+`-c` 必须 >= 8192：若维持 2048，`--parallel 4` 会把 context 切成每 slot 512 tokens，
+复杂页会触发 `request (517 tokens) exceeds the available context size (512 tokens)`。
+实测并发 4 比串行快约 3 倍，识别结果一致（相似度 1.0000）。
+
+逐页流式处理：每页 OCR 后立即写入 `document.md` / `pages.json`，并缓存
+`raw_pages/{NNN}_res.json` + `{NNN}.md`；重跑时自动跳过已缓存页（断点续跑）。
+删掉对应缓存文件即可强制重跑该页。
+
 ## 输出结构
 
 ```
@@ -69,3 +79,39 @@ book_converted/
 - 不是像素级复原：EPUB 是流式重排，复杂版面（多栏、表格、公式密集）可能有错位
 - 输出 PDF 是"重建版"而非原扫描页叠加文字层——版面由 Markdown 重新排版
 - 首次运行慢（下载模型），后续运行约每页数秒（CPU）
+
+
+## 最终产品与目录策略
+
+转换程序定位为**忠实的 OCR 引擎**，输出一套文件：
+
+`
+output_dir/
+├── <name>.epub       # 人类阅读用；目录仅来自 PDF 自带书签
+├── for-llm.md        # 交给大型 AI 完善/补全目录用
+│                     #   格式：# 书名 → ## Existing TOC（PDF书签）→ [P页号] 正文
+├── document.md       # 完整 Markdown（含图片引用）
+├── pages.json        # 每页结构化数据（含版面标题块，供 AI 参考）
+├── imgs/             # 裁切出的插图
+└── *_res.json        # PaddleOCR 原始输出
+`
+
+**目录策略**：程序只提取 PDF 内嵌书签作为目录，不从 OCR 内容推断章节
+（实测 OCR 错字严重、页码不可靠）。or-llm.md 带绝对页码 [P11] 和
+原始书签，可交给大型 AI 做校验、纠错和补全，再回填到 EPUB。
+
+
+## 页级回退（整页图片）
+
+封面、竖排目录、纯插图页等 OCR 效果差的页面，程序会自动保留原扫描页为整页图片，
+而不是输出乱序的 OCR 文本。回退规则（纯确定性，位于 src/page_fallback.py）：
+
+- doc_title>=2 + 文字<80 + 图片占比>40% → 封面
+- 文字数<15 → 纯图片/空白/章节分隔页
+- ertical_text>=3 → 竖排排版（目录）
+- chart 块 + 图片占比>60% → 版面检测放弃页
+- 文字<40 且 图片>40% → 插图为主
+
+命中的页会在 pages.json 里标记 s_image=true 和原因，imgs/full_page_NNN.jpg
+保存原页，document.md / EPUB / or-llm.md 都同步使用整页图片表示。
+

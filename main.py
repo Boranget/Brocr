@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from src.parse import parse_document
 from src.epub import build_epub
 from src.pdfout import build_pdf
+from src.llm_input import build_llm_input
 
 
 def main():
@@ -56,14 +57,41 @@ def main():
         use_llamacpp=bool(llamacpp_url),
         llama_url=llamacpp_url,
     )
-    print(f"\n[pdf2book] parsed {result['pages']} page(s), {result['image_count']} image(s)")
+    print(f"\n[pdf2book] parsed {result['pages']} page(s), {result['image_count']} image(s), "
+          f"{result['fallback_pages']} page(s) kept as full-page image")
     print(f"[pdf2book] markdown: {result['markdown']}")
 
     md = result["markdown"]
+
+    # Extract PDF bookmarks (the ONLY TOC source). Used by both EPUB and for-llm.md.
+    pdf_bookmarks = []
+    if src.suffix.lower() == ".pdf":
+        try:
+            import pymupdf
+            doc = pymupdf.open(str(src))
+            pdf_bookmarks = [
+                {"level": b[0], "text": b[1], "page": b[2]}
+                for b in doc.get_toc()
+            ]
+            doc.close()
+        except Exception:
+            pdf_bookmarks = []
+
+    # Always produce the LLM-friendly Markdown for downstream TOC completion.
+    llm_md = build_llm_input(
+        md, str(out_dir / "for-llm.md"),
+        title=title, bookmarks=pdf_bookmarks,
+    )
+    print(f"[pdf2book] LLM input: {llm_md}")
+
     if args.format == "md":
         final = md
     elif args.format == "epub":
-        final = build_epub(md, str(out_dir / (src.stem + ".epub")), title=title, lang=args.lang)
+        final = build_epub(
+            md, str(out_dir / (src.stem + ".epub")),
+            title=title, lang=args.lang,
+            pdf_bookmarks=pdf_bookmarks,
+        )
     else:
         final = build_pdf(md, str(out_dir / (src.stem + "_searchable.pdf")), title=title)
 

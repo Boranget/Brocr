@@ -4,27 +4,40 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
-# Models & large binaries
+# 本地模型权重（运行时自动下载 / 单独存放，不入库）
 *.gguf
 *.safetensors
 *.pdparams
 *.pdmodel
+models/
 paddleocr_models/
-~/.paddlex/
-install_*.log
-probe_out.log
-probe_err.log
+.paddlex/
 
-# Test/probe artifacts
-probe_out/
-test.png
-*_converted/
-output/
-*.epub
+# 输入 PDF 与生成的电子书（体积大 / 含版权内容）
 *.pdf
-!requirements.txt
+*.epub
+*_converted/
 
-# OS
+# 转换产物与逐页缓存
+final_book/
+page_images/
+raw_pages/
+full_page_*.jpg
+imgs/
+output/
+probe_out/
+
+# 测试脚本、测试数据与实验输出（全部归在 tests/）
+tests/
+speed_tests/
+
+# 日志与一次性中间结果
+*.log
+*_out.txt
+bottleneck_out.txt
+install_*.log
+
+# 工作区/系统杂项
 .DS_Store
 Thumbs.db
 desktop.ini
