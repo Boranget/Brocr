@@ -62,9 +62,12 @@ python -m venv .venv
 17.1 s/页降到 4.3 s/页（约 **4 倍**），OCR 结果相似度 1.0000。
 可用 `batch_size` 参数调整（`parse_document(..., batch_size=8)`）。
 
-每页 OCR 后立即写入 `raw_pages/{NNN}_res.json` + `{NNN}.md`，每批处理完更新
-`document.md` / `pages.json`；重跑时自动跳过已缓存页（断点续跑）。
+每页 OCR 后裁切图写入 `imgs/`，结构化数据写入 `raw_pages/{NNN}_res.json`，
+每批处理完更新 `document.md` / `pages.json`；重跑时自动跳过已缓存页（断点续跑）。
 删掉对应缓存文件即可强制重跑该页。
+
+EPUB 构建前会清洗 OCR 残留的 LaTeX 标记（如 `$\underset{\cdot}{字}$` → `字`），
+避免阅读器里显示原始 markup。
 
 ## 输出结构
 

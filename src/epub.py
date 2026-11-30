@@ -12,6 +12,26 @@ import markdown as md_lib
 from ebooklib import epub
 
 
+def _clean_markdown(text: str) -> str:
+    """Strip OCR-emitted LaTeX artifacts that render as raw markup in EPUB.
+
+    PaddleOCR-VL sometimes emits emphasis as ``$\\underset{\\cdot}{字}$`` and
+    simple numbers/math as ``$ ^{23} $`` / ``$ 145 \\times 220 $``. Readers
+    display these literally, so unwrap to the plain text.
+    """
+    def unwrap_dollar(m):
+        inner = m.group(1).strip()
+        inner = re.sub(r"\\underset\s*\{[^}]*\}\s*\{([^}]*)\}", r"\1", inner)
+        inner = re.sub(r"\\times", "×", inner)
+        inner = re.sub(r"\^\{([^}]*)\}", r"\1", inner)
+        inner = re.sub(r"\\([A-Za-z]+)", r"\1", inner)
+        return inner
+
+    text = re.sub(r"\$([^$\n]{1,200}?)\$", unwrap_dollar, text)
+    text = re.sub(r"\\underset\s*\{[^}]*\}\s*\{([^}]*)\}", r"\1", text)
+    return text
+
+
 def _collect_toc(pdf_bookmarks=None, fallback_title: str = "Content"):
     """Build TOC entries from PDF bookmarks only."""
     entries = []
@@ -45,7 +65,7 @@ def build_epub(
     out_path = Path(epub_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    text = md_path.read_text(encoding="utf-8")
+    text = _clean_markdown(md_path.read_text(encoding="utf-8"))
     body = md_lib.markdown(text, extensions=["extra", "tables", "sane_lists"])
 
     # Wrap each page in an anchor div (pages separated by '---' in combined MD)

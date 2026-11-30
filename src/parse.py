@@ -50,7 +50,16 @@ def _load_cached(raw_json: Path, raw_md: Path):
     return texts, imgs, raw.get("titles", [])
 
 
-def _extract_and_cache(res, i: int, raw_json: Path, raw_md: Path):
+def _extract_and_cache(res, i: int, raw_json: Path, raw_md: Path, out_dir: Path):
+    # PaddleOCR writes cropped images to save_path.parent / <markdown_images key>.
+    # Keys look like "imgs/xxx.jpg", so saving under out_dir lands them in out_dir/imgs/.
+    # Without this call the Markdown has <img> references but no files on disk.
+    tmp_md = out_dir / f"_page_{i:03d}.md"
+    try:
+        res.save_to_markdown(save_path=tmp_md)
+    finally:
+        tmp_md.unlink(missing_ok=True)
+
     md = res.markdown or {}
     texts = md.get("markdown_texts", "") or ""
     if not isinstance(texts, str):
@@ -163,7 +172,7 @@ def parse_document(
                 if res is None:
                     raise RuntimeError(f"no result for page {i}")
                 batch_data[i] = _extract_and_cache(
-                    res, i, raw_dir / f"{i:03d}_res.json", raw_dir / f"{i:03d}.md"
+                    res, i, raw_dir / f"{i:03d}_res.json", raw_dir / f"{i:03d}.md", out
                 )
             print(f"[batch {start // batch_size + 1}] {dt:.1f}s for {len(pending)} page(s)"
                   f" ({dt / len(pending):.2f}s/page)", flush=True)
